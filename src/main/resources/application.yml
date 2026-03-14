@@ -1,0 +1,43 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: swipes
+
+  datasource:
+    url: jdbc:postgresql://localhost:5433/together?currentSchema=swipes
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        default_schema: swipes
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+    show-sql: false
+
+services:
+  idea-hub-url:  ${IDEA_HUB_URL:http://localhost:8082}
+  profiler-url:  ${PROFILER_URL:http://localhost:8083}
+
+# Размер пачки идей для свайп-ленты
+swipe:
+  feed-size: 10
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.together.swipes: DEBUG

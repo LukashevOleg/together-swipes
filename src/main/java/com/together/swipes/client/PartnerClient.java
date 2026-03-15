@@ -33,12 +33,16 @@ public class PartnerClient {
             var response = webClient.get()
                     .uri("/api/partner")
                     .header("X-User-Id", String.valueOf(userId))
-                    .retrieve()
-                    .bodyToMono(PartnerResponse.class)
+                    .exchangeToMono(r -> {
+                        if (r.statusCode().value() == 204) {
+                            return reactor.core.publisher.Mono.empty();
+                        }
+                        return r.bodyToMono(PartnerResponse.class);
+                    })
                     .block();
 
-            if (response == null || response.getPartnerId() == null) return Optional.empty();
-            return Optional.of(response.getPartnerId());
+            if (response == null || response.getPartnerUserId() == null) return Optional.empty();
+            return Optional.of(response.getPartnerUserId());
         } catch (Exception e) {
             log.warn("Could not fetch partner for userId={}: {}", userId, e.getMessage());
             return Optional.empty();
@@ -47,7 +51,9 @@ public class PartnerClient {
 
     @lombok.Data
     public static class PartnerResponse {
-        private Long   partnerId;
-        private String name;
+        // Совпадает с PartnerDto.PartnerResponse в profiler-service
+        private Long   partnerUserId;
+        private String partnerName;
+        private String partnerAvatarUrl;
     }
 }

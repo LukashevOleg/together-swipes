@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -39,30 +40,51 @@ public class SwipeService {
      * Если idea-hub вернул 0 записей — курсор сбрасывается и лента начинается заново.
      */
     @Transactional(readOnly = true)
-    public FeedResponse getFeed(Long userId, String city) {
-        // Курсор: последний просмотренный ideaId в этом городе
-        long cursor = swipeRepo.findLastSeenIdeaId(userId, city).orElse(0L);
+    public FeedResponse getFeed(Long userId, String city, Long afterIdOverride) {
+        // Берём максимум из серверного курсора и клиентского — чтобы не повторять
+        // карточки которые уже показали в этой сессии но ещё не свайпнули
+        long serverCursor = swipeRepo.findLastSeenIdeaId(userId, city).orElse(0L);
+        long cursor = afterIdOverride != null
+                ? Math.max(serverCursor, afterIdOverride)
+                : serverCursor;
 
-        List<IdeaSummaryDto> ideas = ideaHubClient.fetchFeed(city, cursor, feedSize);
+        Set<Long> alreadySwiped = swipeRepo.findAllSwipedIdeaIds(userId);
+
+        List<IdeaSummaryDto> ideas = fetchFiltered(city, cursor, alreadySwiped);
 
         boolean restarted = false;
 
-        // Идеи в этом городе закончились — начинаем с нуля
         if (ideas.isEmpty() && cursor > 0) {
-            log.debug("Feed exhausted for userId={} city={}, restarting from 0", userId, city);
-            ideas     = ideaHubClient.fetchFeed(city, 0L, feedSize);
+            log.debug("Feed exhausted for userId={} city={}, restarting", userId, city);
+            ideas     = fetchFiltered(city, 0L, alreadySwiped);
             restarted = true;
         }
 
         long newCursor = ideas.isEmpty() ? cursor
                 : ideas.get(ideas.size() - 1).getId();
 
-        List<FeedItem> items = ideas.stream().map(this::toFeedItem).toList();
         return FeedResponse.builder()
-                .items(items)
+                .items(ideas.stream().map(this::toFeedItem).toList())
                 .cursor(newCursor)
                 .restarted(restarted)
                 .build();
+    }
+
+    /**
+     * Получить пачку идей, отфильтровав уже просмотренные.
+     * Запрашиваем с запасом (x3) чтобы после фильтрации осталось достаточно.
+     */
+    private List<IdeaSummaryDto> fetchFiltered(String city, long cursor, Set<Long> exclude) {
+        if (exclude.isEmpty()) {
+            return ideaHubClient.fetchFeed(city, cursor, feedSize);
+        }
+        // Запрашиваем больше чтобы после фильтрации набрать нужное количество
+        List<IdeaSummaryDto> raw = ideaHubClient.fetchFeed(city, cursor, feedSize * 3);
+        List<IdeaSummaryDto> filtered = raw.stream()
+                .filter(idea -> !exclude.contains(idea.getId()))
+                .limit(feedSize)
+                .toList();
+        return filtered;
     }
 
     // ── 2. Записать свайп ─────────────────────────────────────────────────

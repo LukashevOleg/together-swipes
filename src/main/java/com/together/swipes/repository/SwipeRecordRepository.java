@@ -33,6 +33,16 @@ public interface SwipeRecordRepository extends JpaRepository<SwipeRecord, Long> 
     Set<Long> findLikedIdeaIds(@Param("userId") Long userId);
 
     /**
+     * Все ideaId которые пользователь уже просматривал (любое действие).
+     * Используется при рестарте ленты чтобы не показывать уже просмотренные.
+     */
+    @Query("""
+        SELECT s.ideaId FROM SwipeRecord s
+        WHERE s.userId = :userId
+        """)
+    Set<Long> findAllSwipedIdeaIds(@Param("userId") Long userId);
+
+    /**
      * История свайпов пользователя.
      */
     List<SwipeRecord> findByUserIdOrderByCreatedAtDesc(Long userId);

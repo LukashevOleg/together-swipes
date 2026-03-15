@@ -24,9 +24,10 @@ public class SwipeController {
     @GetMapping("/feed")
     public ResponseEntity<FeedResponse> getFeed(
             @RequestHeader("X-User-Id") Long userId,
-            @RequestParam String city
+            @RequestParam String city,
+            @RequestParam(required = false) Long afterId
     ) {
-        return ResponseEntity.ok(service.getFeed(userId, city));
+        return ResponseEntity.ok(service.getFeed(userId, city, afterId));
     }
 
     /**

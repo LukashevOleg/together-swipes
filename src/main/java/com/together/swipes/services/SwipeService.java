@@ -217,6 +217,8 @@ public class SwipeService {
                 .coverPhotoUrl(dto.getCoverPhotoUrl())
                 .location(dto.getLocation())
                 .priceFrom(dto.getPriceFrom())
+                .reviewsCount(dto.getReviewsCount())
+                .description(dto.getDescription())
                 .durationMin(dto.getDurationMin())
                 .rating(dto.getRating())
                 .tags(dto.getTags())
